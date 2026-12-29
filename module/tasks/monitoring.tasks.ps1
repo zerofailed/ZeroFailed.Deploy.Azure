@@ -15,15 +15,21 @@ task createAppInsightsReleaseAnnotation -If { !$SkipCreateAppInsightsReleaseAnno
     #     Properties = @{}
     #     WorkspaceResourceId = ''
     # }
-    $configIsValid = $AppInsightsReleaseAnnotationDetails.ContainsKey("Name") -and $AppInsightsReleaseAnnotationDetails.ContainsKey("WorkspaceResourceId")
+    $configIsValid = $null -ne $AppInsightsReleaseAnnotationDetails -and
+                     $AppInsightsReleaseAnnotationDetails.ContainsKey("Name") -and
+                     $AppInsightsReleaseAnnotationDetails.ContainsKey("WorkspaceResourceId")
+
+    if ($configIsValid) {
+        # The defaults contain both keys. Validate their values after deferred evaluation.
+        $name = Resolve-Value $AppInsightsReleaseAnnotationDetails.Name
+        $workspaceResourceId = Resolve-Value $AppInsightsReleaseAnnotationDetails.WorkspaceResourceId
+        $configIsValid = -not [string]::IsNullOrWhiteSpace($name) -and
+                         -not [string]::IsNullOrWhiteSpace($workspaceResourceId)
+    }
 
     if ($configIsValid) {
         Write-Build Green "Creating App Insights release annotation..."
-
-        # Support deferred evaluation of configuration properties
-        $name = Resolve-Value $AppInsightsReleaseAnnotationDetails.Name
         $properties = Resolve-Value $AppInsightsReleaseAnnotationDetails.Properties
-        $workspaceResourceId = Resolve-Value $AppInsightsReleaseAnnotationDetails.WorkspaceResourceId
     
         $annotation = @{         
             Id             = [Guid]::NewGuid()
@@ -39,6 +45,6 @@ task createAppInsightsReleaseAnnotation -If { !$SkipCreateAppInsightsReleaseAnno
         Invoke-AzRestMethod -Method PUT -Uri $uri -Payload $annotation | Out-Null
     }
     else {
-        Write-Warning "Skipping App Insights release annotation, due to invalid configuration. 'AppInsightsReleaseAnnotationDetails' must contain at least the 'Name' and 'WorkspaceResourceId' properties."
+        Write-Warning "Skipping App Insights release annotation, due to invalid configuration. 'AppInsightsReleaseAnnotationDetails' must provide non-empty values for 'Name' and 'WorkspaceResourceId'."
     }
 }
